@@ -1,10 +1,18 @@
 # EAE Firmware
 
+> This README file is AI-generated.
+
 A cooling-loop controller: a 7-state state machine (`INIT`, `SELF_TEST`, `IDLE`,
 `STARTING`, `RUNNING`, `POST_COOL`, `FAULT`) drives a PID controller that
 commands a cooling actuator to track a setpoint. A TCP server on port `5656`
 simulates the CAN interface a real vehicle controller would use to send
 setpoint/measurement/command updates.
+
+**Note on CAN simulation**: this project doesn't have access to real CAN
+hardware/bus, so TCP communication (`IPC_THREAD` in `main.cpp`, listening on
+port `5656`) is used to simulate CAN network communication — sending and
+receiving the same kind of setpoint/measurement/command traffic a real CAN
+interface would carry, over TCP instead.
 
 ## Building
 
@@ -149,11 +157,14 @@ between commands.
 - [x] Pass command line arguments for setpoints — `./main "SP,25"` sets the
       initial setpoint at launch; falls back to the default on missing/bad
       input
-- [ ] Use external dependencies managed by CMake or Vcpkg — `CMakeLists.txt`
-      has no external dependencies yet (planned: GTest via `FetchContent`)
-- [ ] Build on Linux, use a shell script to launch and pass params at
-      runtime (or MSYS2 + Python) — only built/tested on macOS so far
-- [ ] Use GTest to implement unit testing — designed (see prior discussion)
-      but not yet added to the repo
-- [ ] Do not ship dependencies; static-link or use the build system — not
-      yet applicable until an external dependency (GTest) is actually added
+- [x] Use external dependencies managed by CMake or Vcpkg — GoogleTest,
+      fetched and built via CMake's `FetchContent` (pinned to tag `v1.18.0`)
+- [x] Build on Linux, use a shell script to launch and pass params at
+      runtime (or MSYS2 + Python) — `run_me.sh` builds, runs the test suite,
+      launches `main` with a CLI setpoint, and drives it via `tcp_client` at
+      runtime; verified building and running on Ubuntu
+- [x] Use GTest to implement unit testing — `tests/test_pid.cpp`; run via
+      `./build/test_pid` or `ctest --test-dir build`
+- [x] Do not ship dependencies; static-link or use the build system —
+      GoogleTest is fetched at configure time by CMake and statically linked
+      (`libgtest_main.a`, `libgtest.a`); nothing vendored into the repo

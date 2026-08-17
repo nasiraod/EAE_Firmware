@@ -20,3 +20,10 @@ FetchContent_Declare(
   DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
 FetchContent_MakeAvailable(googletest)
+enable_testing()
+add_executable(test_pid tests/test_pid.cpp pid.c)
+target_include_directories(test_pid PRIVATE headers)
+target_link_libraries(test_pid PRIVATE gtest_main)
+
+include(GoogleTest)
+gtest_discover_tests(test_pid)

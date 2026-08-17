@@ -1,3 +1,9 @@
+/* main.cpp
+ *
+ * Starts a PID controller, and a TCP server thread that acts as a CAN simulator
+ * The server listens for measurments, ignition state, and setpoint values from the outside world.
+ * The PID controller uses these values to calculate a cooling level, which is printed to the console.
+ */
 #include <iostream>
 #include <unistd.h>
 #include "headers/pid.h"
@@ -19,7 +25,8 @@ typedef enum {
     STATE_STARTING,
     STATE_RUNNING,
     STATE_POST_COOL,
-    STATE_FAULT
+    STATE_FAULT,
+    STATE_EXIT
 } SystemState;
 float postCoolDurationMs = 3000.0f; // Duration for post-cooling in milliseconds
 const float START_MARGIN = 2.0f;  // °C above setpoint before starting
@@ -27,10 +34,29 @@ const float STOP_MARGIN  = 2.0f;  // °C below setpoint before allowing IDLE
 
 
 
+// Atomics needed for thread-safe communication between the main thread and the IPC_THREAD
 std::atomic<float> setpoint{5.0f};     // Desired value
 std::atomic<float> measurement{0.0f};  // Current value
 std::atomic<bool> faultRecovery{false}; // Simulate a successful fault recovery
 std::atomic<bool> ignition{true};
+std::atomic<SystemState> state{STATE_INIT};
+
+
+
+// Function to convert SystemState enum to a human-readable string for the printf statement
+std::string GetStringStateName(SystemState state) {
+    switch (state) {
+        case STATE_INIT:      return "INIT";
+        case STATE_SELF_TEST: return "SELF_TEST";
+        case STATE_IDLE:      return "IDLE";
+        case STATE_STARTING:  return "STARTING";
+        case STATE_RUNNING:   return "RUNNING";
+        case STATE_POST_COOL: return "POST_COOL";
+        case STATE_FAULT:     return "FAULT";
+        case STATE_EXIT:      return "EXIT";
+        default:               return "UNKNOWN";
+    }
+}
 
 
 bool selfTest() {
@@ -42,10 +68,10 @@ bool startupComplete() {
 }
 
 bool setCoolingLevel(float level) {
-    std::cout << "Setting cooling level to: " << level << std::endl;
     return true; // Simulate successful setting of cooling level
 }
 
+// Text to print when the user sends "help" or an unrecognized command. It lists all available commands and their usage.
 static const char *USAGE_TEXT =
     "Available commands:\n"
     "  SP, <value>    - Set setpoint, e.g. SP, 25\n"
@@ -56,6 +82,8 @@ static const char *USAGE_TEXT =
     "  IGN1           - Set ignition to 1 (true)\n"
     "  help           - Show this message\n";
 
+
+// Trims leading and trailing whitespace from a string.
 static std::string Trim(const std::string &s) {
     size_t start = s.find_first_not_of(" \t\r\n");
     if (start == std::string::npos) {
@@ -108,6 +136,10 @@ std::string HandleCommand(const std::string &rawLine) {
     if (cmd == "IGN1") {
         ignition = true;
         return "OK: ignition set to 1\n";
+    }
+    if (cmd == "EXIT") {
+        state = STATE_EXIT;
+        return "Exiting\n";
     }
 
     // "help" and any unrecognized input both get the usage text.
@@ -178,6 +210,9 @@ int IPC_THREAD() {
 
             std::string response = HandleCommand(std::string(buffer, bytes_received));
             send(client_fd, response.c_str(), response.size(), 0);
+            if (state == STATE_EXIT) {
+                return 0;
+            }
         }
 
         // 8. Clean up resources
@@ -202,10 +237,11 @@ int main(int argc, char *argv[]) {
     pid.limMax = 10.0f;
     pid.T = 0.1f; // Sample time of 100ms
     PIDController_Init(&pid);
-    SystemState state = STATE_INIT;
+    
     float PID_output = 0.0f;
     long long postCoolEntryMs = 0; // Time when the system entered POST_COOL state
 
+    // Argument parsing for setpoint, if provided. If not provided, the default setpoint of 5.0f is used.
     char arg[256];
     if (argc > 1) {
         snprintf(arg, sizeof(arg), "%s\n", argv[1]);
@@ -232,22 +268,9 @@ int main(int argc, char *argv[]) {
     } else {
         printf("No SP argument, using default SP value\n");
     }
-
-    // const uint32_t startupTimeoutMs = 5000;
-    // const uint32_t postCoolDurationMs = 3000;
-    // const uint32_t tickMs = 500;
-
-    // uint32_t nowMs = 0;
-    // StateMachine_Init(&sm, startupTimeoutMs, postCoolDurationMs, nowMs);
-
-    // SystemState lastPrinted = sm.state;
-    // std::cout << "t=" << nowMs << "ms  " << StateMachine_GetStateName(sm.state) << std::endl;
-
-
+    // Main control loop
     while (true) {
-        
-        
-        
+        // State machine handling
         switch (state) {
         case STATE_INIT:
             state = STATE_SELF_TEST;
@@ -305,7 +328,18 @@ int main(int argc, char *argv[]) {
                 faultRecovery = false; // Reset fault recovery flag
             }
             break;
+        case STATE_EXIT:
+            worker.detach();
+            return 0;
         }
+        static SystemState lastState = state;
+        static float lastSetpoint = setpoint, lastMeasurement = measurement, lastCooling = PID_output;
+        bool changed = (state != lastState) || (setpoint != lastSetpoint) || (measurement != lastMeasurement) || (PID_output != lastCooling);
+        if (changed) {
+            printf("State=%s SetPoint=%.2f Measurement=%.2f Cooling=%.2f\n", GetStringStateName(state).c_str(), setpoint.load(), measurement.load(), PID_output);
+            lastState = state; lastSetpoint = setpoint; lastMeasurement = measurement; lastCooling = PID_output;
+        }
+
         usleep(100000); // Simulate a delay for the next loop iteration
     }
 }
