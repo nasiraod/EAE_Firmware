@@ -149,22 +149,27 @@ between commands.
 
 ## Requirements checklist
 
-- [x] Simulate sending and receiving data over CANBUS — `IPC_THREAD`'s TCP
-      command interface stands in for CAN
-- [x] Use a PID loop — `pid.c` / `headers/pid.h`, driven from `RUNNING`
-- [x] Create a state machine — `INIT` / `SELF_TEST` / `IDLE` / `STARTING` /
-      `RUNNING` / `POST_COOL` / `FAULT` in `main.cpp`
-- [x] Pass command line arguments for setpoints — `./main "SP,25"` sets the
-      initial setpoint at launch; falls back to the default on missing/bad
-      input
-- [x] Use external dependencies managed by CMake or Vcpkg — GoogleTest,
-      fetched and built via CMake's `FetchContent` (pinned to tag `v1.18.0`)
+- [x] Simulate sending and receiving data over CANBUS
+    - `IPC_THREAD`'s TCP command interface stands in for CAN
+- [x] Use a PID loop
+    - `pid.c` / `headers/pid.h`, driven from `RUNNING`
+- [x] Create a state machine
+    - `INIT` / `SELF_TEST` / `IDLE` / `STARTING` / `RUNNING` / `POST_COOL` /
+      `FAULT` in `main.cpp`
+- [x] Pass command line arguments for setpoints
+    - `./main "SP,25"` sets the initial setpoint at launch; falls back to
+      the default on missing/bad input
+- [x] Use external dependencies managed by CMake or Vcpkg
+    - GoogleTest, fetched and built via CMake's `FetchContent` (pinned to
+      tag `v1.18.0`)
 - [x] Build on Linux, use a shell script to launch and pass params at
-      runtime (or MSYS2 + Python) — `run_me.sh` builds, runs the test suite,
-      launches `main` with a CLI setpoint, and drives it via `tcp_client` at
-      runtime; verified building and running on Ubuntu
-- [x] Use GTest to implement unit testing — `tests/test_pid.cpp`; run via
-      `./build/test_pid` or `ctest --test-dir build`
-- [x] Do not ship dependencies; static-link or use the build system —
-      GoogleTest is fetched at configure time by CMake and statically linked
+      runtime (or MSYS2 + Python)
+    - `run_me.sh` builds, runs the test suite, launches `main` with a CLI
+      setpoint, and drives it via `tcp_client` at runtime; verified building
+      and running on Ubuntu
+- [x] Use GTest to implement unit testing
+    - `tests/test_pid.cpp`; run via `./build/test_pid` or
+      `ctest --test-dir build`
+- [x] Do not ship dependencies; static-link or use the build system
+    - GoogleTest is fetched at configure time by CMake and statically linked
       (`libgtest_main.a`, `libgtest.a`); nothing vendored into the repo
