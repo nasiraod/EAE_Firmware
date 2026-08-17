@@ -5,6 +5,7 @@ main
 *.out
 *.dSYM/
 test_pid_gtest
+build/
 
 # macOS
 .DS_Store

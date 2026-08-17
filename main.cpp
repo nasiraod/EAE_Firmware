@@ -114,7 +114,9 @@ std::string HandleCommand(const std::string &rawLine) {
     return USAGE_TEXT;
 }
 
-int IPC_THREAD() { // This thread is to simulate CAN communication with a client over TCP/IP. It creates a server socket, listens for incoming connections.
+// This thread is to simulate CAN communication with a client over TCP/IP. It creates a server socket, listens for incoming connections.
+// You can use packetsender: https://packetsender.com/download to send commands to this server. For example, to set the setpoint to 25, you can send "SP, 25", make sure the port is set to 5656 and the protocol is set to TCP. You can also send "MEAS, 28" to set the measurement to 28, or "FR1" to set faultRecovery to true, or "IGN0" to set ignition to false. The server will respond with an acknowledgment or an error message.
+int IPC_THREAD() { 
     while (true) {    
         // 1. Create the listening socket (IPv4, TCP)
         int server_fd = socket(AF_INET, SOCK_STREAM, 0);
@@ -189,7 +191,7 @@ int IPC_THREAD() { // This thread is to simulate CAN communication with a client
 
 
 
-int main() {
+int main(int argc, char *argv[]) {
     std::thread worker(IPC_THREAD);
     PIDController pid;
     pid.Kp = -1.0f;
@@ -203,6 +205,33 @@ int main() {
     SystemState state = STATE_INIT;
     float PID_output = 0.0f;
     long long postCoolEntryMs = 0; // Time when the system entered POST_COOL state
+
+    char arg[256];
+    if (argc > 1) {
+        snprintf(arg, sizeof(arg), "%s\n", argv[1]);
+        std::string cmd = Trim(arg);
+        size_t comma = cmd.find(',');
+        if (comma != std::string::npos) {
+            std::string key = Trim(cmd.substr(0, comma));
+            std::string valueStr = Trim(cmd.substr(comma + 1));
+
+            float value;
+            try {
+                value = std::stof(valueStr);
+                if (key == "SP") {
+                    setpoint = value;
+                    printf("OK: setpoint set to %f\n", value);
+                    } else {
+                        printf("ERROR: No valid SP, using default SP value\n");
+                    }
+                } catch (const std::exception &) {
+                    printf("ERROR: invalid SP Value, using default SP\n");
+                }
+        }
+
+    } else {
+        printf("No SP argument, using default SP value\n");
+    }
 
     // const uint32_t startupTimeoutMs = 5000;
     // const uint32_t postCoolDurationMs = 3000;

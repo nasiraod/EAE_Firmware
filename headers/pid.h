@@ -1,3 +1,7 @@
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 typedef struct {
     float Kp;
     float Ki;
@@ -26,3 +30,7 @@ typedef struct {
 
 void PIDController_Init(PIDController *pid);
 float PIDController_Update(PIDController *pid, float setpoint, float measurement);
+
+#ifdef __cplusplus
+}
+#endif
