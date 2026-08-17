@@ -1,0 +1,15 @@
+# Build artifacts
+main
+*.o
+*.obj
+*.out
+*.dSYM/
+test_pid_gtest
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Editor
+*.swp
