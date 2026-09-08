@@ -1,3 +1,7 @@
+/* PID controller adapted from Phil's Lab #6 (Philip Salmony):
+ * https://www.youtube.com/watch?v=zOByx3Izf5U
+ * Reference code: https://github.com/pms67/PID
+ */
 #include "pid.h"
 
 void PIDController_Init(PIDController *pid) {

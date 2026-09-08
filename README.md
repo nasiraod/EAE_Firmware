@@ -142,7 +142,9 @@ between commands.
 
 - `main.cpp` — state machine, PID wiring, and the TCP command server
   (`IPC_THREAD`)
-- `pid.c` / `headers/pid.h` — the PID controller module
+- `pid.c` / `headers/pid.h` — the PID controller module, adapted from
+  [Phil's Lab #6 (Philip Salmony)](https://www.youtube.com/watch?v=zOByx3Izf5U)
+  and its [reference code](https://github.com/pms67/PID)
 - `tcp_client.c` — minimal command-line client for the TCP interface
 - `CMakeLists.txt` — CMake build (no external dependencies currently)
 - `.vscode/tasks.json` — VS Code build tasks
